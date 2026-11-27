@@ -35,7 +35,7 @@ services:
       - "127.0.0.1:8001:8000"
 
     volumes:
-      - ./backend/app:/app/app
+      - ./backend:/app
 
     depends_on:
       db:

@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-
+from app.api.projects import router as projects_router
 
 # region Server Banner
 
@@ -66,6 +66,12 @@ app = FastAPI(
 )
 
 # endregion Application Configuration
+
+#region API ROUTER
+
+app.include_router(projects_router)
+
+#endregion API ROUTER
 
 
 # region Root Endpoint

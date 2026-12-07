@@ -24,7 +24,8 @@ class Project(Base):
 
     website_url: Mapped[str] = mapped_column(
         String(2048),
-        nullable=False
+        nullable=False,
+        index=True,
     )
 
     tracking_key: Mapped[uuid.UUID] = mapped_column(

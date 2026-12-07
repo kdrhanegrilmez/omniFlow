@@ -3,6 +3,7 @@ from app.models.visitor import Visitor
 from app.models.session import TrackingSession
 from app.models.page_view import PageView
 from app.models.event import Event
+from app.models.account import Account, AccountSession, ProjectMembership
 
 
 __all__ = [
@@ -11,4 +12,7 @@ __all__ = [
     "TrackingSession",
     "PageView",
     "Event",
+    "Account",
+    "AccountSession",
+    "ProjectMembership",
 ]

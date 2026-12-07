@@ -1,9 +1,11 @@
 from uuid import UUID
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.api.admin_access import WorkspaceUser, project_scope, require_admin, require_dashboard_origin, require_project_access
 from app.schemas.project import (
     ProjectCreate,
     ProjectUpdate,
@@ -23,7 +25,8 @@ router = APIRouter(
 @router.post(
     "",
     response_model=ProjectResponse,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin), Depends(require_dashboard_origin)],
 )
 def create_project(
     data: ProjectCreate,
@@ -41,9 +44,10 @@ def create_project(
     response_model=list[ProjectResponse]
 )
 def list_projects(
+    account: WorkspaceUser,
     db: Session = Depends(get_db)
 ):
-    return project_service.get_projects(db)
+    return project_service.get_projects(db, None if account.role == "admin" else project_scope(account))
 
 # endregion List Projects
 
@@ -55,7 +59,7 @@ def list_projects(
     response_model=ProjectResponse
 )
 def get_project(
-    project_id: UUID,
+    project_id: Annotated[UUID, Depends(require_project_access)],
     db: Session = Depends(get_db)
 ):
     project = project_service.get_project(
@@ -78,10 +82,11 @@ def get_project(
 
 @router.patch(
     "/{project_id}",
-    response_model=ProjectResponse
+    response_model=ProjectResponse,
+    dependencies=[Depends(require_dashboard_origin)],
 )
 def update_project(
-    project_id: UUID,
+    project_id: Annotated[UUID, Depends(require_project_access)],
     data: ProjectUpdate,
     db: Session = Depends(get_db)
 ):
@@ -93,7 +98,7 @@ def update_project(
     if project is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Project not found"
+            detail="Proje bulunamadı."
         )
 
     return project_service.update_project(

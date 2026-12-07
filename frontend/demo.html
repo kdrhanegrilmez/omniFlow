@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OmniFlow · Local tracking demo</title>
+  </head>
+  <body class="demo-body">
+    <main class="demo">
+      <a class="text-link" href="/">← Dashboard</a>
+      <h1>Local tracking demo</h1>
+      <p>Select an active project registered to this origin. Interactions generate test activity after you enable tracking.</p>
+      <form id="demo-controls" class="card demo-controls" data-omniflow-ignore>
+        <label>Demo project<select id="demo-project" required><option value="">Loading projects…</option></select></label>
+        <div class="form-actions">
+          <button class="button primary" id="start" disabled>Enable tracking</button>
+          <button type="button" class="button secondary" id="stop" disabled>Stop tracking</button>
+        </div>
+        <p id="demo-status" role="status">Tracking is off.</p>
+      </form>
+      <section class="card demo-target">
+        <h2 id="route-title">Interactions</h2>
+        <p>Move the pointer around this panel, scroll down, then click the target three times quickly.</p>
+        <button type="button" class="button primary" id="target">Test click target</button>
+        <button type="button" class="button secondary" id="navigate">Change report route</button>
+        <output id="click-count">0 clicks</output>
+      </section>
+      <section class="card demo-target lower">
+        <h2>Scroll checkpoint</h2>
+        <p>Scroll to this section to record a deeper page view.</p>
+        <div class="form-actions" data-omniflow-ignore>
+          <button type="button" class="button secondary" data-goal="view_product">Test product view</button>
+          <button type="button" class="button secondary" data-goal="add_to_cart">Test add to cart</button>
+          <output id="goal-status" aria-live="polite"></output>
+        </div>
+        <button type="button" class="button secondary" id="top">Back to top</button>
+      </section>
+    </main>
+    <script type="module" src="/src/demo.js"></script>
+  </body>
+</html>

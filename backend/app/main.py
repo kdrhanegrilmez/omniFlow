@@ -2,12 +2,19 @@ import sys
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Depends, HTTPException
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.api.projects import router as projects_router
+from app.api.tracking import router as tracking_router
+from app.api.analytics import router as analytics_router
+from app.api.heatmaps import router as heatmaps_router
+from app.api.accounts import accounts_router, auth_router
+from app.api.tracking_boundary import TrackingBoundary
 
 # region Server Banner
 
@@ -67,9 +74,28 @@ app = FastAPI(
 
 # endregion Application Configuration
 
+#region CORS Configuration
+app.add_middleware(TrackingBoundary)
+
+#endregion CORS Configuration
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request, error):
+    return JSONResponse(status_code=422, content={"detail": [
+        {"loc": issue["loc"], "msg": issue["msg"], "type": issue["type"]}
+        for issue in error.errors()
+    ]})
+
+
 #region API ROUTER
 
+app.include_router(auth_router)
+app.include_router(accounts_router)
 app.include_router(projects_router)
+app.include_router(tracking_router)
+app.include_router(analytics_router)
+app.include_router(heatmaps_router)
 
 #endregion API ROUTER
 

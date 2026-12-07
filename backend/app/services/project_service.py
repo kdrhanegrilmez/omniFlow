@@ -36,11 +36,13 @@ def create_project(
 
 # region Get All Projects
 
-def get_projects(db: Session) -> list[Project]:
+def get_projects(db: Session, project_ids=None) -> list[Project]:
 
     statement = select(Project).order_by(
         Project.created_at.desc()
     )
+    if project_ids is not None:
+        statement = statement.where(Project.id.in_(project_ids))
 
     return list(db.scalars(statement).all())
 

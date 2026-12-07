@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -58,7 +59,7 @@ def validate_project(
 
     statement = select(Project).where(
         Project.tracking_key == data.tracking_key
-    )
+    ).with_for_update()
 
     project = db.scalars(statement).first()
 
@@ -196,95 +197,60 @@ def collect_event(
     data: TrackingEvent,
     origin: str
 ) -> dict:
-
     with db.begin():
+        return store_event(db, validate_project(db, data, origin), data)
 
-        project = validate_project(db, data, origin)
 
-        visitor = get_or_create_visitor(
-            db,
-            project,
-            data
-        )
+def collect_batch(db: Session, events: list[TrackingEvent], origin: str) -> dict:
+    with db.begin():
+        project = validate_project(db, events[0], origin)
+        results = [store_event(db, project, event) for event in events]
+    accepted = sum(result["status"] == "accepted" for result in results)
+    return {"accepted": accepted, "duplicate": len(results) - accepted, "results": results}
 
-        session = get_or_create_session(
-            db,
-            visitor,
-            data
-        )
 
-        page_view = get_or_create_page_view(
-            db,
-            session,
-            data
-        )
+def store_event(db: Session, project: Project, data: TrackingEvent) -> dict:
+    visitor = get_or_create_visitor(db, project, data)
+    session = get_or_create_session(db, visitor, data)
+    page_view = get_or_create_page_view(db, session, data)
+    event_data = data.event_data.model_dump(mode="json", exclude_none=True)
+    created = insert_if_missing(
+        db, Event, id=data.event_id, page_view_id=page_view.id,
+        event_type=data.event_type, event_data=event_data, occurred_at=data.occurred_at,
+    )
+    if not created:
+        existing = db.get(Event, data.event_id)
+        if (
+            existing is None
+            or existing.page_view_id != page_view.id
+            or existing.event_type != data.event_type
+            or existing.event_data != event_data
+            or existing.occurred_at != data.occurred_at
+        ):
+            raise TrackingError(409, "Event ID conflict")
+        return {"status": "duplicate", "event_id": data.event_id}
 
-        event_data = data.event_data.model_dump(
-            mode="json"
-        )
+    now = datetime.now(timezone.utc)
+    if not now - timedelta(days=7) <= data.occurred_at <= now + timedelta(minutes=5):
+        raise TrackingError(422, "Event timestamp is outside the accepted window")
 
-        created = insert_if_missing(
-            db,
-            Event,
-            id=data.event_id,
-            page_view_id=page_view.id,
-            event_type=data.event_type,
-            event_data=event_data,
-            occurred_at=data.occurred_at
-        )
+    visitor.first_seen_at = min(visitor.first_seen_at, data.occurred_at)
+    visitor.last_seen_at = max(visitor.last_seen_at, data.occurred_at)
+    session.started_at = min(session.started_at, data.occurred_at)
+    page_view.entered_at = min(page_view.entered_at, data.occurred_at)
+    if data.event_type not in {"engagement", "page_exit"}:
+        session.last_activity_at = max(session.last_activity_at, data.occurred_at)
+    if session.device_type is None:
+        width = data.event_data.viewport_width
+        session.device_type = "mobile" if width < 768 else "tablet" if width < 1024 else "desktop"
+    if "max_scroll_percent" in event_data:
+        page_view.max_scroll_percent = max(page_view.max_scroll_percent, event_data["max_scroll_percent"])
+    if "active_duration_ms" in event_data:
+        page_view.active_duration_ms = max(page_view.active_duration_ms, event_data["active_duration_ms"])
+    if data.event_type == "page_exit":
+        page_view.exited_at = max(page_view.exited_at or data.occurred_at, data.occurred_at)
 
-        if not created:
-
-            existing_event = db.get(
-                Event,
-                data.event_id
-            )
-
-            if (
-                existing_event is None
-                or existing_event.page_view_id != page_view.id
-                or existing_event.event_type != data.event_type
-                or existing_event.event_data != event_data
-                or existing_event.occurred_at != data.occurred_at
-            ):
-                raise TrackingError(
-                    409,
-                    "Event ID conflict"
-                )
-
-            return {
-                "status": "duplicate",
-                "event_id": data.event_id
-            }
-
-        visitor.first_seen_at = min(
-            visitor.first_seen_at,
-            data.occurred_at
-        )
-
-        visitor.last_seen_at = max(
-            visitor.last_seen_at,
-            data.occurred_at
-        )
-
-        session.started_at = min(
-            session.started_at,
-            data.occurred_at
-        )
-
-        session.last_activity_at = max(
-            session.last_activity_at,
-            data.occurred_at
-        )
-
-        page_view.entered_at = min(
-            page_view.entered_at,
-            data.occurred_at
-        )
-
-        return {
-            "status": "accepted",
-            "event_id": data.event_id
-        }
+    db.flush()
+    return {"status": "accepted", "event_id": data.event_id}
 
 # endregion Collect Event

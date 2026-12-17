@@ -30,13 +30,15 @@ Docker soketi için sudo kullanan makinelerde Docker komutlarını `sudo` ile ç
 
 **Kullanıcılar** ekranı yalnız yöneticiye görünür. Yönetici proje sahibi hesabı açar, bir veya daha fazla proje atar, erişimi kapatır ya da geçici parola belirler. Proje sahibi ilk girişte parolasını değiştirir. Atandığı projelerin raporlarını, takip kurulumunu ve proje ayarlarını görür. Yönetici bütün projeleri görebilir ve yönetebilir.
 
-Yeni bir müşteri için siteyi **Projeler** ekranında tam adresiyle ekle. Tarayıcıdan gelen ölçüm istekleri etkin proje adresiyle ve projeye ait anahtarla eşleşir. Yeni bir site için sunucu yapılandırması değiştirmeye gerek yoktur. **Takip kurulumu** ekranından alınan örnek, panelin hizmet verdiği adres üzerinden SDK ve veri toplama API’sine bağlanır.
+Yeni bir siteyi **Projeler** ekranında yerel geliştirme adresiyle ekle (örneğin `http://localhost:3000`). Aynı porttaki `localhost` ve `127.0.0.1` otomatik olarak eşdeğer sayılır. Site başka bir portta da açılıyorsa onu **Ek adresler** alanına yaz. Yerel projelerde ısı haritası ve canlı izleme için sayfa önizlemesi varsayılan olarak açıktır. Proje ayarlarından kapatılabilir.
 
-NAC Bilişim ve CaseMarket’in izinli yerel geliştirme kurulumlarında analitik site açıldığında otomatik başlar. İki ayrı tarayıcı veya tarayıcı profiliyle siteye girip tıklayın. Dashboard’da ilgili projeyi seçip **Canlı izleme** ve **Isı haritaları** ekranlarına bakın. Önizleme için panelin açtığı sayfalar ziyaretçi veya olay üretmez.
+Ardından **Takip kurulumu** ekranında sitenin yapısını (HTML, Next.js, React/Vite) seç ve gösterilen dosyaları sitenin kaynak koduna ekle. Kurulum tek bir script etiketidir. SDK `data-tracking-key` niteliğini görünce kendiliğinden başlar. Olaylar panelin `/api` proxy’si üzerinden backend’e gider. Aynı ekrandaki **Bağlantı durumu** kartı son olayın ne zaman geldiğini üç saniyede bir gösterir. Veri gelmiyorsa kontrol listesi orada görünür.
+
+NAC Bilişim (`../nacProje`, Next.js) bu yolla bağlıdır: `src/app/OmniFlowAnalytics.jsx` ve `.env.local` içindeki `NEXT_PUBLIC_OMNIFLOW_SDK_URL` ile `NEXT_PUBLIC_OMNIFLOW_TRACKING_KEY`. İki ayrı tarayıcı veya tarayıcı profiliyle siteye girip tıklayın. Dashboard’da ilgili projeyi seçip **Canlı izleme** ve **Isı haritaları** ekranlarına bakın. Önizleme için panelin açtığı sayfalar ziyaretçi veya olay üretmez. Panel ve site geliştirme sunucusu açık olmadan yeni veri ve sayfa önizlemesi gelmez.
 
 Bağımsız demo için **Projeler** ekranında **Yerel demo adresini kullan** seçeneğiyle bir proje aç. Demo sayfasında projeyi seçip **Enable tracking** ile test olaylarını başlat.
 
-Isı haritası açık sekmede üç saniyede bir güncellenir. Otomatik sayfa önizlemesi sunucuda `OMNIFLOW_PREVIEW_ORIGINS` ile ayrıca yapılandırılan güvenilir siteler için açılır. Diğer projelerde sayfa görüntüsü yükleyerek haritayı üstüne çizebilirsin. Önizleme için yerel Chrome gerekir. Varsayılan binary yolu `/usr/bin/google-chrome`, farklı kurulumlar için `OMNIFLOW_CHROME_BIN` ayarlanabilir.
+Isı haritası açık sekmede üç saniyede bir güncellenir. Otomatik sayfa önizlemesi proje ayarındaki önizleme seçeneğiyle açılır. `OMNIFLOW_PREVIEW_ORIGINS` sunucu tarafında ek bir izin listesi olarak kalır. Önizlemesi kapalı projelerde sayfa görüntüsü yükleyerek haritayı üstüne çizebilirsin. Önizleme için yerel Chrome gerekir. Varsayılan binary yolu `/usr/bin/google-chrome`, farklı kurulumlar için `OMNIFLOW_CHROME_BIN` ayarlanabilir.
 
 **Canlı izleme** otomatik güncellenen etkinlik akışını, gerçek sayfa önizlemesini ve seçilen tıklamanın konum işaretini gösterir. Ziyaretçi kimliğini seçerek bir tarayıcının olaylarını filtrele. Akışta kısaltılmış kimlik gösterilir, seçim yaptığında tam UUID’yi kopyalayabilirsin. CaseMarket açık ürün kataloğu için yeni olaylar `/products/<id>` adresini korur. Daha önce depolanan `/products/:id` kayıtları genelleştirilmiş kalır.
 
@@ -51,7 +53,8 @@ Kayıtlı sayfa artık açılmıyorsa önizleme site ana sayfasını gösterir. 
 | `GET /health`, `GET /health/db` | Uygulama ve DB sağlığı |
 | `/api/auth/{setup,login,logout,me,password}` | İlk yönetici kurulumu, giriş, çıkış, profil ve parola |
 | `GET/POST /api/accounts`, `PATCH /api/accounts/{account_id}` | Yöneticiye özel proje sahibi ve erişim yönetimi |
-| `GET/POST /api/projects`, `GET/PATCH /api/projects/{project_id}` | Proje listesi, oluşturma ve güncelleme |
+| `GET/POST /api/projects`, `GET/PATCH /api/projects/{project_id}` | Proje listesi, oluşturma ve güncelleme (ek adresler, önizleme izni) |
+| `GET /api/projects/{project_id}/status` | Bağlantı durumu: son olay ve son 5 dakikadaki olay/ziyaretçi sayısı |
 | `POST /api/track/events`, `POST /api/track/batch` | Tek olay ve atomik batch |
 | `GET /api/analytics/{project_id}/{report}` | overview, realtime, pages, events, behavior, audience, devices, engagement, acquisition, landing-pages, journeys, funnels, monitoring |
 | `GET /api/analytics/{project_id}/monitoring/visitors` | Proje ve tarih kapsamındaki anonim tarayıcı kimlikleri |

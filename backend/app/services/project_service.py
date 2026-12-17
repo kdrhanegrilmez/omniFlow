@@ -1,11 +1,17 @@
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import distinct, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.models.event import Event
+from app.models.page_view import PageView
 from app.models.project import Project
+from app.models.session import TrackingSession
+from app.models.visitor import Visitor
 from app.schemas.project import ProjectCreate, ProjectUpdate
+from app.services.origins import is_loopback, normalize_origin
 
 
 # region Create Project
@@ -15,9 +21,13 @@ def create_project(
     data: ProjectCreate
 ) -> Project:
 
+    website_url = normalize_origin(data.website_url)
     project = Project(
         name=data.name,
-        website_url=str(data.website_url).rstrip("/")
+        website_url=website_url,
+        allowed_origins=[origin for origin in data.allowed_origins if origin != website_url],
+        # Local dev sites can be screenshotted for heatmaps; anything else needs an explicit opt-in.
+        preview_enabled=is_loopback(website_url) if data.preview_enabled is None else data.preview_enabled,
     )
 
     try:
@@ -71,6 +81,11 @@ def update_project(
 
     update_data = data.model_dump(exclude_unset=True)
 
+    if "allowed_origins" in update_data:
+        update_data["allowed_origins"] = [
+            origin for origin in update_data["allowed_origins"] if origin != project.website_url
+        ]
+
     for field, value in update_data.items():
         setattr(project, field, value)
 
@@ -85,3 +100,36 @@ def update_project(
     return project
 
 # endregion Update Project
+
+
+
+# region Connection Status
+
+def connection_status(db: Session, project_id: UUID) -> dict:
+    """Whether the site is sending events right now, for the setup screen."""
+    scoped = (
+        select(Event)
+        .join(PageView, Event.page_view_id == PageView.id)
+        .join(TrackingSession, PageView.session_id == TrackingSession.id)
+        .join(Visitor, TrackingSession.visitor_id == Visitor.id)
+        .where(Visitor.project_id == project_id)
+    )
+    latest = db.execute(
+        scoped.with_only_columns(Event.received_at, Event.event_type, PageView.page_path)
+        .order_by(Event.received_at.desc()).limit(1)
+    ).first()
+    since = datetime.now(timezone.utc) - timedelta(minutes=5)
+    events, visitors = db.execute(
+        scoped.where(Event.received_at >= since)
+        .with_only_columns(func.count(), func.count(distinct(Visitor.id)))
+    ).one()
+    return {
+        "connected": events > 0,
+        "last_event_at": latest.received_at if latest else None,
+        "last_event_type": latest.event_type if latest else None,
+        "last_page_path": latest.page_path if latest else None,
+        "events_last_5_minutes": events,
+        "visitors_last_5_minutes": visitors,
+    }
+
+# endregion Connection Status

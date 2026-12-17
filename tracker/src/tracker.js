@@ -6,7 +6,10 @@
 
     if (window.OmniFlow) return;
 
-    const VERSION = "0.2.0";
+    // Captured while the script runs: the tag that loaded the SDK carries its data-* settings.
+    const SCRIPT = document.currentScript;
+
+    const VERSION = "0.3.0";
     const SESSION_TIMEOUT = 30 * 60 * 1000;
     const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
     const IGNORED_TARGET = "form, input, textarea, select, [contenteditable], [data-omniflow-ignore]";
@@ -653,15 +656,57 @@
     // endregion SDK Shutdown
 
 
+    // region Script Tag Configuration
+
+    // <script src=".../omniflow.js" data-tracking-key="..." async></script>
+    // Optional: data-endpoint, data-ignore-paths="/a,/b", data-public-product-paths,
+    // data-debug, data-auto-start="false" (then call OmniFlow.enable() after consent).
+    function scriptOptions() {
+        const data = SCRIPT?.dataset;
+        if (!data?.trackingKey) return null;
+        const flag = value => value !== undefined && value !== "false";
+        return {
+            trackingKey: data.trackingKey.trim(),
+            endpoint: data.endpoint || new URL("/api/track/events", SCRIPT.src || window.location.href).href,
+            ignorePaths: (data.ignorePaths || "").split(",").map(path => path.trim()).filter(Boolean),
+            publicProductPaths: flag(data.publicProductPaths),
+            debug: flag(data.debug),
+            consentGranted: true,
+            autoStart: data.autoStart !== "false",
+        };
+    }
+
+    const scriptConfig = scriptOptions();
+
+    function enable(overrides = {}) {
+        if (!scriptConfig) {
+            throw new Error("[OmniFlow] enable() needs a script tag with data-tracking-key; use start() instead.");
+        }
+        start({ ...scriptConfig, ...overrides, consentGranted: true });
+    }
+
+    // endregion Script Tag Configuration
+
+
     // region Public SDK Interface
 
     window.OmniFlow = Object.freeze({
         version: VERSION,
         start: start,
         stop: stop,
+        enable: enable,
+        disable: stop,
         trackPage: trackPage,
         trackConversion: trackConversion
     });
+
+    if (scriptConfig?.autoStart) {
+        try {
+            enable();
+        } catch (error) {
+            console.warn(error.message);
+        }
+    }
 
     // endregion Public SDK Interface
 

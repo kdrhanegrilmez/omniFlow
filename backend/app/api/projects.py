@@ -9,7 +9,8 @@ from app.api.admin_access import WorkspaceUser, project_scope, require_admin, re
 from app.schemas.project import (
     ProjectCreate,
     ProjectUpdate,
-    ProjectResponse
+    ProjectResponse,
+    ProjectStatus,
 )
 from app.services import project_service
 
@@ -108,3 +109,25 @@ def update_project(
     )
 
 # endregion Update Project
+
+
+
+# region Project Connection Status
+
+@router.get(
+    "/{project_id}/status",
+    response_model=ProjectStatus,
+)
+def project_status(
+    project_id: Annotated[UUID, Depends(require_project_access)],
+    db: Session = Depends(get_db)
+):
+    if project_service.get_project(db, project_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Proje bulunamadı."
+        )
+
+    return project_service.connection_status(db, project_id)
+
+# endregion Project Connection Status

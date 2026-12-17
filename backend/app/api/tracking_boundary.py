@@ -3,7 +3,7 @@ import re
 from time import monotonic
 
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect, Request
@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 
 from app.database import SessionLocal
 from app.models.project import Project
+from app.services.origins import origin_candidates
 
 
 ORIGIN_PATTERN = r"https?://[^\s/@?#\\]{1,2040}"
@@ -18,7 +19,11 @@ ORIGIN_PATTERN = r"https?://[^\s/@?#\\]{1,2040}"
 
 def registered_origin(origin):
     with SessionLocal() as db:
-        return db.scalar(select(exists().where(Project.website_url == origin, Project.is_active.is_(True))))
+        candidates = sorted(origin_candidates(origin))
+        return db.scalar(select(exists().where(
+            or_(Project.website_url.in_(candidates), Project.allowed_origins.overlap(candidates)),
+            Project.is_active.is_(True),
+        )))
 
 
 class TrackingBoundary:

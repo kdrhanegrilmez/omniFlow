@@ -1,10 +1,36 @@
-# NAC Bilişim ve CaseMarket entegrasyonu
+# Yerel site entegrasyonu
 
-NAC Bilişim’deki `src/app/OmniFlowAnalytics.jsx` ve CaseMarket frontend’indeki `src/OmniFlowAnalytics.jsx` uygulama girişlerine bağlı. Yerel `.env.local` dosyalarında panel asset adresi, backend takip adresi, public proje anahtarı ve `OMNIFLOW_LOCAL_AUTO=1` bayrağı ilgili framework’ün public prefix’iyle tanımlı. Otomatik başlatma geliştirme modunda doğru yerel adreste çalışır. Adresler sırasıyla `http://localhost:3000` ve `http://localhost:5173`. Bayrağı `0` yaparak yerel otomatik takibi kapatabilirsin.
+Bu proje yalnız yerel geliştirme kopyalarıyla çalışır. Orijinal canlı sitelerde takip yapılmaz.
 
-İki ayrı tarayıcı profili açarak aynı siteyi ziyaret et. **Canlı izleme** ekranında proje kapsamında iki farklı kimlik görünür. Site görüntüsünü oluşturan önizleme oturumu analizden hariçtir. Aşağıdaki örnekler başka sitelerde mevcut analitik tercihine bağlanabilecek SDK kurulumunu gösterir.
+## Genel akış
 
-CaseMarket ara bir yapılandırma olarak `publicProductPaths: true` kullanır. Bu yalnız herkese açık `/products/<sayısal katalog id>` yolu için geçerlidir. Diğer rotalarda kişisel olabilecek sayısal ve UUID segmentleri genelleştirilir. Canlı izleme, aynı origin’deki izinli bağlantının normalize edilmiş yolunu ve tıklama koordinatını gösterebilir. Sayfa geçişleri ayrı olay olarak kaydedilir.
+1. **Projeler** ekranında siteyi yerel adresiyle ekle (`http://localhost:3000` gibi). `localhost` ↔ `127.0.0.1` eşdeğerdir, başka portlar **Ek adresler** alanına yazılır.
+2. **Takip kurulumu** ekranında yapıyı seç (HTML / Next.js / React-Vite) ve dosyaları kaynak koda ekle.
+3. Sitenin geliştirme sunucusunu yeniden başlat, siteyi açıp tıkla. **Bağlantı durumu** kartı yeşile döner.
+
+SDK etiketi şu nitelikleri tanır:
+
+| Nitelik | Anlamı |
+| --- | --- |
+| `data-tracking-key` | Zorunlu. Projenin takip anahtarı; varsa SDK kendiliğinden başlar |
+| `data-endpoint` | İsteğe bağlı. Varsayılan: SDK’nın sunulduğu adres + `/api/track/events` |
+| `data-ignore-paths` | Virgülle ayrılmış, takip edilmeyecek yollar |
+| `data-public-product-paths` | `/products/<id>` yollarını genelleştirmeden sakla |
+| `data-auto-start="false"` | Otomatik başlatma; izin verilince `OmniFlow.enable()`, geri alınınca `OmniFlow.disable()` |
+
+## NAC Bilişim (Next.js, `../nacProje`)
+
+- `src/app/OmniFlowAnalytics.jsx`: `next/script` ile tek SDK etiketi, `app/layout.jsx` içinde `<body>` sonunda çağrılır.
+- `.env.local`: `NEXT_PUBLIC_OMNIFLOW_SDK_URL=http://127.0.0.1:5174/omniflow.js` ve `NEXT_PUBLIC_OMNIFLOW_TRACKING_KEY`.
+- `next.config.mjs`: `allowedDevOrigins: ['127.0.0.1']`, siteyi `127.0.0.1:3000` ile açınca da Next.js geliştirme modunun çalışması için.
+
+## CaseMarket (React/Vite)
+
+CaseMarket frontend’i `src/OmniFlowAnalytics.jsx` ile bağlıdır ve ara bir yapılandırma olarak `publicProductPaths: true` kullanır. Bu yalnız herkese açık `/products/<sayısal katalog id>` yolu için geçerlidir. Diğer rotalarda kişisel olabilecek sayısal ve UUID segmentleri genelleştirilir.
+
+## Elle yükleme (eski yöntem)
+
+Aşağıdaki örnekler SDK’yı `start()` ile elle başlatır. Yeni kurulumlarda **Takip kurulumu** ekranındaki tek etiketli yöntemi tercih et.
 
 Repository kökünde SDK dağıtım dosyasını üret.
 

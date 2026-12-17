@@ -114,8 +114,11 @@ export function pagePreview(env, api) {
         headers: { Cookie: req.headers.cookie }, redirect: 'error', signal: AbortSignal.timeout(4500),
       })
       if (!access.ok) return respond(res, access.status, 'Proje önizlemesine erişilemiyor.')
-      const { website_url: origin } = await access.json()
-      if (!origins.has(origin)) return respond(res, 404, 'Bu site için otomatik önizleme yapılandırılmamış.')
+      const { website_url: origin, preview_enabled: enabled } = await access.json()
+      // Projects opt in from their settings; OMNIFLOW_PREVIEW_ORIGINS stays as a server-side override.
+      if (!enabled && !origins.has(origin)) {
+        return respond(res, 404, 'Bu proje için otomatik sayfa önizlemesi kapalı. Proje ayarlarından açabilirsiniz.')
+      }
       const url = targetPage(origin, query.get('path') ?? '/')
       if (!url) return respond(res, 422, 'Bu sayfa otomatik önizlemeye uygun değil.')
       const key = JSON.stringify([url.href, width, height])

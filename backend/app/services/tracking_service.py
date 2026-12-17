@@ -4,6 +4,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models.project import Project
+from app.services.origins import origin_allowed
 from app.models.visitor import Visitor
 from app.models.session import TrackingSession
 from app.models.page_view import PageView
@@ -75,7 +76,7 @@ def validate_project(
             "Project is inactive"
         )
 
-    if origin != project.website_url:
+    if not origin_allowed(project, origin):
         raise TrackingError(
             403,
             "Origin is not allowed"
